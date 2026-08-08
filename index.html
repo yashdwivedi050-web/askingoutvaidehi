@@ -377,6 +377,17 @@
     );
   }
 
+  function getViewportSize(){
+    // visualViewport is more reliable on mobile (accounts for address bar etc.)
+    const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    return { vw, vh };
+  }
+
+  function clamp(val, min, max){
+    return Math.min(Math.max(val, min), max);
+  }
+
   function moveNoButtonRandomly(){
     // switch to fixed positioning so it can roam the whole viewport
     if(!noBtn.classList.contains('fleeing')){
@@ -389,22 +400,30 @@
     const btnW = noBtn.offsetWidth;
     const btnH = noBtn.offsetHeight;
     const margin = 12;
+    const { vw, vh } = getViewportSize();
 
-    const maxX = Math.max(margin, window.innerWidth - btnW - margin);
-    const maxY = Math.max(margin, window.innerHeight - btnH - margin);
+    // guaranteed-safe bounds: button will always be fully inside the viewport
+    const minX = margin;
+    const minY = margin;
+    const maxX = Math.max(minX, vw - btnW - margin);
+    const maxY = Math.max(minY, vh - btnH - margin);
 
     const yesRect = yesBtn.getBoundingClientRect();
     const buffer = 16; // keep a little breathing room around Yes button
 
     let newX, newY, attempts = 0;
     do{
-      newX = margin + Math.random()*(maxX - margin);
-      newY = margin + Math.random()*(maxY - margin);
+      newX = minX + Math.random()*(maxX - minX);
+      newY = minY + Math.random()*(maxY - minY);
       attempts++;
     } while(
       rectsOverlap(newX, newY, btnW, btnH, yesRect.left, yesRect.top, yesRect.width, yesRect.height, buffer)
       && attempts < 30
     );
+
+    // final safety clamp, in case of any edge rounding
+    newX = clamp(newX, minX, maxX);
+    newY = clamp(newY, minY, maxY);
 
     noBtn.style.left = newX + 'px';
     noBtn.style.top = newY + 'px';
@@ -474,19 +493,28 @@
     openModal("We good friends now?", "🥹💕");
   });
 
-  // keep no-button inside viewport on resize
-  window.addEventListener('resize', ()=>{
+  // keep no-button inside viewport whenever the viewport changes size
+  // (covers desktop window resize AND mobile address-bar show/hide)
+  function reclampNoButton(){
     if(noBtn.classList.contains('fleeing')){
       const btnW = noBtn.offsetWidth;
       const btnH = noBtn.offsetHeight;
-      const maxX = Math.max(12, window.innerWidth - btnW - 12);
-      const maxY = Math.max(12, window.innerHeight - btnH - 12);
+      const { vw, vh } = getViewportSize();
+      const margin = 12;
+      const maxX = Math.max(margin, vw - btnW - margin);
+      const maxY = Math.max(margin, vh - btnH - margin);
       const curLeft = parseFloat(noBtn.style.left) || 0;
       const curTop = parseFloat(noBtn.style.top) || 0;
-      noBtn.style.left = Math.min(curLeft, maxX) + 'px';
-      noBtn.style.top = Math.min(curTop, maxY) + 'px';
+      noBtn.style.left = clamp(curLeft, margin, maxX) + 'px';
+      noBtn.style.top = clamp(curTop, margin, maxY) + 'px';
     }
-  });
+  }
+
+  window.addEventListener('resize', reclampNoButton);
+  window.addEventListener('orientationchange', reclampNoButton);
+  if(window.visualViewport){
+    window.visualViewport.addEventListener('resize', reclampNoButton);
+  }
 </script>
 
 </body>
