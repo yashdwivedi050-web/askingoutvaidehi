@@ -389,7 +389,7 @@
   }
 
   function moveNoButtonRandomly(){
-    // switch to fixed positioning so it can roam the whole viewport
+    // switch to fixed positioning so it can roam near the card
     if(!noBtn.classList.contains('fleeing')){
       const rect = noBtn.getBoundingClientRect();
       noBtn.style.top = rect.top + 'px';
@@ -399,14 +399,24 @@
 
     const btnW = noBtn.offsetWidth;
     const btnH = noBtn.offsetHeight;
-    const margin = 12;
     const { vw, vh } = getViewportSize();
 
-    // guaranteed-safe bounds: button will always be fully inside the viewport
-    const minX = margin;
-    const minY = margin;
-    const maxX = Math.max(minX, vw - btnW - margin);
-    const maxY = Math.max(minY, vh - btnH - margin);
+    // define a roaming zone that hugs the card, not the screen edges
+    const cardRect = document.querySelector('.card').getBoundingClientRect();
+    const reach = Math.min(vw, vh) * 0.28; // how far from the card it's allowed to wander
+
+    const edgeSafety = 56; // keeps it away from true screen edges/corners
+
+    const zoneLeft   = Math.max(edgeSafety, cardRect.left - reach);
+    const zoneRight  = Math.min(vw - edgeSafety - btnW, cardRect.right + reach - btnW);
+    const zoneTop    = Math.max(edgeSafety, cardRect.top - reach);
+    const zoneBottom = Math.min(vh - edgeSafety - btnH, cardRect.bottom + reach - btnH);
+
+    // if the zone collapses (very small screens), fall back to safe full-viewport bounds
+    const minX = Math.min(zoneLeft, zoneRight);
+    const maxX = Math.max(zoneLeft, zoneRight);
+    const minY = Math.min(zoneTop, zoneBottom);
+    const maxY = Math.max(zoneTop, zoneBottom);
 
     const yesRect = yesBtn.getBoundingClientRect();
     const buffer = 16; // keep a little breathing room around Yes button
@@ -421,9 +431,9 @@
       && attempts < 30
     );
 
-    // final safety clamp, in case of any edge rounding
-    newX = clamp(newX, minX, maxX);
-    newY = clamp(newY, minY, maxY);
+    // final safety clamp so it can never touch the true screen edges/corners
+    newX = clamp(newX, edgeSafety, vw - edgeSafety - btnW);
+    newY = clamp(newY, edgeSafety, vh - edgeSafety - btnH);
 
     noBtn.style.left = newX + 'px';
     noBtn.style.top = newY + 'px';
@@ -500,13 +510,13 @@
       const btnW = noBtn.offsetWidth;
       const btnH = noBtn.offsetHeight;
       const { vw, vh } = getViewportSize();
-      const margin = 12;
-      const maxX = Math.max(margin, vw - btnW - margin);
-      const maxY = Math.max(margin, vh - btnH - margin);
+      const edgeSafety = 56;
+      const maxX = Math.max(edgeSafety, vw - edgeSafety - btnW);
+      const maxY = Math.max(edgeSafety, vh - edgeSafety - btnH);
       const curLeft = parseFloat(noBtn.style.left) || 0;
       const curTop = parseFloat(noBtn.style.top) || 0;
-      noBtn.style.left = clamp(curLeft, margin, maxX) + 'px';
-      noBtn.style.top = clamp(curTop, margin, maxY) + 'px';
+      noBtn.style.left = clamp(curLeft, edgeSafety, maxX) + 'px';
+      noBtn.style.top = clamp(curTop, edgeSafety, maxY) + 'px';
     }
   }
 
